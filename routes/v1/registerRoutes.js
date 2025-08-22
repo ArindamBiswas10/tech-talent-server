@@ -7,6 +7,8 @@ const ROLES = require("../../utils/roles");
 
 router.post('/', controller.processAttendant);
 
+router.get("/attendants/:eventId", controller.getAttendantsByEvent);
+
 router.route('/:type').get(verifyToken, allowedTo(ROLES.ADMIN, ROLES.SUPER_ADMIN), controller.getAttendantsByType);
 
 router.route('/:type/:id').get(verifyToken, allowedTo(ROLES.ADMIN, ROLES.SUPER_ADMIN), controller.getAttendantById);

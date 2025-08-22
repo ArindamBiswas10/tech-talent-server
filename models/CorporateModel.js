@@ -22,6 +22,11 @@ const corporateSchema = new mongoose.Schema({
     required: true,
     unique: true,
   },
+  eventId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Event',
+    required: true
+  },
   phoneNumber: {
     type: String,
     required: true,

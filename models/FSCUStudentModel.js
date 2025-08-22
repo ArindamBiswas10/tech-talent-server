@@ -22,6 +22,11 @@ const fscuStudentSchema = new mongoose.Schema({
     type: String,
     required: true,
   },
+  eventId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Event',
+    required: true
+  },
   level: {
     type: Number,
     required: true,

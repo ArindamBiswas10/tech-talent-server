@@ -15,16 +15,30 @@ const asyncWrapper = require("../../middlewares/asyncWrapper");
 
 // get All ContactUs Emails (Protected Route)
 const getEmails = asyncWrapper(async (req, res, next) => {
+  let {page = 1,limit =  10} = req.query;
 
-  const emails = await Email.find({});
+  page = parseInt(page);
+  limit = parseInt(limit);
+
+  const skip = (page - 1) * limit;
+
+  const emails = await Email.find({}).skip(skip).limit(limit);
+
+  const total = await Email.countDocuments();
 
   res.json({
     status: STATUS.SUCCESS,
     message: getSuccessMessage(TYPES.RETRIVE, "emails"),
     code: 200,
     data: {
-      emails,
+      emails
     },
+    meta: {
+      page,
+      limit,
+      total,
+      hasNextPage: skip + emails.length < total
+    }
   });
 });
 

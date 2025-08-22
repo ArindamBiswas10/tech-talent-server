@@ -16,14 +16,29 @@ const Project = require("../../models/projectModel");
 
 const getEvents = asyncWrapper(async (req, res, next) => {
 
-    const events = await Event.find();
+    let { page = 1, limit = 10 } = req.query;
+
+    page = parseInt(page);
+    limit = parseInt(limit);
+
+    const skip = (page - 1) * limit;
+
+    const events = await Event.find({})
+        .skip(skip)
+        .limit(limit);
+
+    const total = await Event.countDocuments();
 
     res.json({
         status: STATUS.SUCCESS,
         message: getSuccessMessage(TYPES.RETRIVE, "events"),
         code: 200,
-        data: {
-            events
+        data: {events},
+        meta: {
+            page,
+            limit,
+            total,
+            hasNextPage: skip + events.length < total
         }
     });
 });

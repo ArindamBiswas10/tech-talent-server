@@ -94,18 +94,33 @@ const deleteSubscriberById = asyncWrapper(async (req, res, next) => {
 
 // get all subscribers(Protected Route)
 const getAllSubscribers = asyncWrapper(async (req, res, next) => {
+  let { page = 1, limit = 10 } = req.query;
 
-  const subscribers = await Subscriber.find({});
+  page = parseInt(page);
+  limit = parseInt(limit);
+
+  const skip = (page - 1) * limit;
+
+  const subscribers = await Subscriber.find({})
+    .skip(skip)
+    .limit(limit);
+
+  const total = await Subscriber.countDocuments();
 
   res.json({
     status: STATUS.SUCCESS,
     message: getSuccessMessage(TYPES.RETRIVE, "subscribers"),
     code: 200,
-    data: {
-      subscribers
+    data: {subscribers},
+    meta: {
+      page,
+      limit,
+      total,
+      hasNextPage: skip + subscribers.length < total,
     },
   });
 });
+
 // get subscriber by id (Protected Route)
 const getSubscriberById = asyncWrapper(async (req, res, next) => {
 

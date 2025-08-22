@@ -49,10 +49,10 @@ const processAttendant = asyncWrapper(async (req, res, next) => {
 });
 
 const processFSCUStudent = async (data) => {
-	const { name, studentId, department, level } = data;
+	const { name, studentId, department, level,eventId } = data;
 
-	if (!name || !studentId || !department || !level) {
-		throw AppError.create(STATUS.FAILED, getErrorMessage(TYPES.REQUIRED, "(name, studentId, department, level)"), 400);
+	if (!name || !studentId || !department || !level || !eventId) {
+		throw AppError.create(STATUS.FAILED, getErrorMessage(TYPES.REQUIRED, "(name, studentId, department, level, eventId)"), 400);
 	}
 
 	// Convert studentId to number for validation
@@ -70,17 +70,18 @@ const processFSCUStudent = async (data) => {
 		name,
 		studentId: numericStudentId,
 		department,
-		level
+		level,
+		eventId
 	});
 
 	return newStudent;
 };
 
 const processOtherStudent = async (data) => {
-	const { name, studentId, faculty, nationalId, university, level } = data;
+	const { name, studentId, faculty, nationalId, university, level, eventId } = data;
 
-	if (!name || !studentId || !faculty || !nationalId || !university || !level) {
-		throw AppError.create(STATUS.FAILED, getErrorMessage(TYPES.REQUIRED, "(name, studentId, faculty, nationalId, university, level)"), 400);
+	if (!name || !studentId || !faculty || !nationalId || !university || !level || !eventId) {
+		throw AppError.create(STATUS.FAILED, getErrorMessage(TYPES.REQUIRED, "(name, studentId, faculty, nationalId, university, level, eventId)"), 400);
 	}
 
 	const nationalIdRegex = /^[2-3]\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])\d{6}$/;
@@ -106,17 +107,18 @@ const processOtherStudent = async (data) => {
 		faculty,
 		nationalId,
 		university,
-		level: Number(level)
+		level: Number(level),
+		eventId
 	});
 
 	return newStudent;
 };
 
 const processCorporate = async (data) => {
-	const { name, companyName, nationalIdFront, nationalIdBack, email, phoneNumber } = data;
+	const { name, companyName, nationalIdFront, nationalIdBack, email, phoneNumber, eventId } = data;
 
-	if (!name || !companyName || !nationalIdFront || !nationalIdBack || !email || !phoneNumber) {
-		throw AppError.create(STATUS.FAILED, getErrorMessage(TYPES.REQUIRED, "(name, companyName, nationalIdFront, nationalIdBack, email, phoneNumber)"), 400);
+	if (!name || !companyName || !nationalIdFront || !nationalIdBack || !email || !phoneNumber || !eventId) {
+		throw AppError.create(STATUS.FAILED, getErrorMessage(TYPES.REQUIRED, "(name, companyName, nationalIdFront, nationalIdBack, email, phoneNumber, eventId)"), 400);
 	}
 
 	if (phoneNumber.length !== 11) {
@@ -139,7 +141,8 @@ const processCorporate = async (data) => {
 		nationalIdFront,
 		nationalIdBack,
 		email,
-		phoneNumber
+		phoneNumber,
+		eventId
 	});
 
 	return newCorporate;
@@ -147,23 +150,29 @@ const processCorporate = async (data) => {
 
 const getAttendantsByType = asyncWrapper(async (req, res, next) => {
 	const { type } = req.params;
+	let {page = 1, limit = 10} = req.query;
 
 	if (!type) {
 		const error = AppError.create(STATUS.FAILED, getErrorMessage(TYPES.REQUIRED, "(type)"), 400);
 		return next(error);
 	}
 
-	let attendants;
+	
+	const skip = (page - 1) * limit;
+	let attendants,total;
 
 	switch (type.toLowerCase()) {
 		case 'fscu_student':
-			attendants = await FSCUStudent.find({});
+			attendants = await FSCUStudent.find({}).skip(skip).limit(limit);
+			total = await FSCUStudent.countDocuments();
 			break;
 		case 'other_student':
-			attendants = await OtherStudent.find({});
+			attendants = await OtherStudent.find({}).skip(skip).limit(limit);
+			total = await OtherStudent.countDocuments();
 			break;
 		case 'corporate':
-			attendants = await Corporate.find({});
+			attendants = await Corporate.find({}).skip(skip).limit(limit);
+			total = await Corporate.countDocuments();
 			break;
 		default:
 			const error = AppError.create(STATUS.FAILED, getErrorMessage(TYPES.INVALID, "attendant type"), 400);
@@ -174,8 +183,12 @@ const getAttendantsByType = asyncWrapper(async (req, res, next) => {
 		status: STATUS.SUCCESS,
 		message: getSuccessMessage(TYPES.RETRIVE, `${type} attendants`),
 		code: 200,
-		data: {
-			attendants
+		data: {attendants},
+		meta:{
+			page,
+			limit,
+			total,
+			hasNextPage: skip + attendants.length < total
 		}
 	});
 });
@@ -269,9 +282,45 @@ const deleteAttendantById = asyncWrapper(async (req, res, next) => {
 	});
 });
 
+const getAttendantsByEvent = async (req, res) => {
+  try {
+    const { eventId } = req.params;
+    const { page = 1, limit = 10 } = req.query;
+
+    // Fetch all attendants across models (without pagination yet)
+    const [fscu, other, corporate] = await Promise.all([
+      FSCUStudent.find({ eventId }),
+      OtherStudent.find({ eventId }),
+      Corporate.find({ eventId }),
+    ]);
+
+    // Merge all attendants
+    const allAttendants = [...fscu, ...other, ...corporate];
+
+    // Apply global pagination (wrapper-level)
+    const total = allAttendants.length;
+    const start = (page - 1) * limit;
+    const end = start + parseInt(limit);
+    const paginatedAttendants = allAttendants.slice(start, end);
+
+    res.status(200).json({
+		data: paginatedAttendants,
+		meta: {
+			page: parseInt(page),
+			limit: parseInt(limit),
+			total,
+			hasNextPage: end < total
+		}
+	});
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
 module.exports = {
 	processAttendant,
 	getAttendantsByType,
 	getAttendantById,
+	getAttendantsByEvent,
 	deleteAttendantById
 };

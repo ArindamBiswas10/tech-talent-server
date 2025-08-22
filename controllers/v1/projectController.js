@@ -44,14 +44,31 @@ const getProjectById = asyncWrapper(async (req, res, next) => {
 
 const getProjects = asyncWrapper(async (req, res, next) => {
 
-	const projects = await Project.find({});
+	let { page = 1, limit = 10 } = req.query;
+
+	page = parseInt(page);
+	limit = parseInt(limit);
+
+	const skip = (page - 1) * limit;
+
+	const projects = await Project.find({})
+		.skip(skip)
+		.limit(limit);
+
+	
+	const total = await Project.countDocuments();
 
 	res.json({
 		status: STATUS.SUCCESS,
 		message: getSuccessMessage(TYPES.RETRIVE, "projects"),
 		code: 200,
-		data: {
-			projects
+		data: {projects},
+		meta: {
+			page,
+			limit,
+			total,
+			hasNextPage: skip + projects.length < total,
+
 		}
 	});
 });
